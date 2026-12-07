@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>L’Orient Express</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{font-family:'Inter',system-ui,sans-serif;background:#14110f;color:#f5f0eb}
+.brand{font-family:'Playfair Display',Georgia,serif}
+@keyframes pa{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.7)}50%{box-shadow:0 0 0 10px rgba(239,68,68,0)}}
+.pulse-alert{animation:pa 1.8s infinite}
+</style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+<header class="sticky top-0 z-40 bg-[#1b1714]/95 backdrop-blur border-b border-amber-500/20 px-4 py-3">
+ <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+  <div class="flex items-center gap-3">
+   <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-500 to-amber-700 flex items-center justify-center text-stone-950 font-bold">OE</div>
+   <div><h1 class="brand text-xl text-amber-100 leading-tight">L’Orient Express</h1>
+   <p class="text-xs text-stone-400">53 places • QR Entrée & QR Table Red Bricks</p></div>
+  </div>
+  <div class="flex bg-[#120f0d] p-1 rounded-xl border border-stone-800">
+   <button id="tab-client" onclick="switchView('client')" class="px-4 py-2 rounded-lg text-sm font-semibold">📱 Vue Client</button>
+   <button id="tab-staff" onclick="switchView('staff')" class="px-4 py-2 rounded-lg text-sm font-semibold">🖥️ Tablette Caisse <span id="nav-badge" class="hidden ml-1 px-2 py-0.5 text-xs rounded-full bg-red-600 text-white">0</span></button>
+  </div>
+ </div>
+</header>
+
+<div id="alert-banner" class="hidden bg-gradient-to-r from-red-950 via-red-900 to-amber-950 border-b-2 border-red-500 px-4 py-3 pulse-alert">
+ <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+  <div><span class="text-xs font-extrabold uppercase px-2 py-0.5 rounded bg-red-600">🔔 Nouvelle commande entrée</span>
+  <span id="alert-code" class="ml-2 text-sm font-bold text-amber-300"></span>
+  <p id="alert-summary" class="text-sm font-semibold mt-0.5"></p></div>
+  <div class="flex gap-2">
+   <button onclick="openAlerted()" class="px-4 py-2 rounded-xl bg-amber-400 text-stone-950 font-bold text-sm">Voir & rattacher</button>
+   <button onclick="ackAll()" class="px-4 py-2 rounded-xl bg-stone-900 border border-stone-700 text-sm font-semibold">✓ Vu</button>
+  </div>
+ </div>
+</div>
+
+<div id="toast" class="fixed bottom-5 right-5 left-5 sm:left-auto z-50 hidden max-w-sm bg-[#241f1b] border border-amber-500/40 px-4 py-3 rounded-2xl shadow-2xl">
+ <div class="flex gap-3 items-start"><span id="toast-icon" class="text-xl">✅</span>
+ <div class="flex-1"><p id="toast-title" class="font-bold text-sm text-amber-200"></p><p id="toast-msg" class="text-xs text-stone-300 mt-0.5"></p></div>
+ <button onclick="hideToast()" class="text-stone-400">✕</button></div>
+</div>
+
+<div id="gate" class="fixed inset-0 z-[60] bg-[#14110f] flex items-center justify-center p-6">
+ <div class="w-full max-w-xs space-y-3 text-center">
+  <p class="brand text-2xl text-amber-100">Caisse — L’Orient Express</p>
+  <input id="pin" type="password" inputmode="numeric" placeholder="Code PIN" class="w-full h-12 px-4 rounded-xl bg-[#120f0d] border border-stone-700 text-center text-lg focus:outline-none focus:border-amber-500">
+  <button onclick="checkPin()" class="w-full py-3 rounded-xl bg-amber-500 text-stone-950 font-bold">Entrer</button>
+ </div></div>
+<main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6">
+
+<!-- VUE STAFF -->
+<section id="view-staff" class="space-y-5">
+ <div class="bg-[#1d1815] border border-stone-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+  <div class="flex flex-wrap gap-2 text-xs sm:text-sm">
+   <span id="st-free" class="px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-700/40 text-emerald-300"></span>
+   <span id="st-occ" class="px-2.5 py-1 rounded-lg bg-red-950/60 border border-red-700/40 text-red-300"></span>
+   <span id="st-wait" class="px-2.5 py-1 rounded-lg bg-amber-950/60 border border-amber-700/40 text-amber-300"></span>
+  </div>
+  <div class="flex gap-2">
+   <button id="sound-btn" onclick="toggleSound()" class="px-3 py-2 rounded-xl bg-stone-800 text-amber-300 border border-amber-500/30 text-xs font-semibold">🔊 Alerte : ON</button>
+   
+  </div>
+ </div>
+
+ <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+  <div class="lg:col-span-4 bg-[#1d1815] border border-stone-800 rounded-2xl p-4 space-y-3">
+   <div class="flex justify-between border-b border-stone-800 pb-3">
+    <div><h2 class="font-bold text-amber-100">🚶 Dossiers Entrée (dehors)</h2><p class="text-xs text-stone-400">À rattacher à une table</p></div>
+    <span id="queue-count" class="h-fit px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 text-xs font-bold">0</span>
+   </div>
+   <div id="queue" class="space-y-3 max-h-[620px] overflow-y-auto"></div>
+  </div>
+
+  <div class="lg:col-span-4 bg-[#1d1815] border border-stone-800 rounded-2xl p-4 space-y-3">
+   <div class="flex justify-between items-center border-b border-stone-800 pb-3">
+    <h2 class="font-bold text-amber-100">🪑 Plan de salle (53 places)</h2>
+    <button id="filter-btn" onclick="toggleFilter()" class="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-600/50 text-emerald-300 text-xs font-bold">Toutes</button>
+   </div>
+   <div class="grid grid-cols-2 gap-1 text-[11px] font-semibold">
+    <span class="text-emerald-300">● Libre</span><span class="text-sky-300">● Réservée</span>
+    <span class="text-red-300">● Occupée</span><span class="text-amber-300">● À nettoyer</span>
+   </div>
+   <p class="text-xs text-stone-400">3 personnes = table de 4 verrouillée. Salle droite d’abord, zone gauche en dernier recours.</p>
+   <div><p class="text-xs font-bold uppercase text-emerald-400 mb-2">Salle principale — droite (33 pl.)</p><div id="grid-right" class="grid grid-cols-2 gap-2"></div></div>
+   <div><p class="text-xs font-bold uppercase text-stone-400 mb-2">Zone gauche (20 pl.)</p><div id="grid-left" class="grid grid-cols-2 gap-2"></div></div>
+  </div>
+
+  <div id="panel" class="lg:col-span-4 bg-[#1d1815] border border-amber-500/30 rounded-2xl p-4 space-y-4"></div>
+ </div>
+</section>
+
+<!-- VUE CLIENT -->
+<section id="view-client" class="hidden max-w-2xl mx-auto space-y-5">
+ <div id="client-card" class="hidden bg-[#1d1815] border-2 border-amber-500/50 rounded-2xl p-5 space-y-4">
+  <span id="c-badge" class="inline-block px-3 py-1 rounded-full text-xs font-bold"></span>
+  <div id="c-box" class="rounded-2xl p-4 text-center space-y-2">
+   <p class="text-xs uppercase tracking-widest text-stone-400">Votre numéro de dossier</p>
+   <p id="c-code" class="text-4xl font-extrabold text-amber-400"></p>
+   <p id="c-guests" class="text-xs text-stone-300"></p>
+   <div id="c-details" class="pt-3 border-t border-stone-800"></div>
+  </div>
+  <div id="c-map" class="hidden bg-[#14110f] border border-emerald-500/40 rounded-2xl p-4 space-y-3">
+   <p class="text-xs font-bold uppercase text-emerald-300">📍 Repère en salle</p>
+   <div id="c-grid" class="grid grid-cols-5 gap-1.5 text-center text-[10px]"></div>
+   <p class="text-xs text-emerald-100">📲 <strong>Une fois assis :</strong> scannez le QR de votre table (Red Bricks) pour commander vos plats. Vos entrées et boissons sont déjà liées.</p>
+  </div>
+  <div class="space-y-2">
+   <p class="text-xs font-bold uppercase text-stone-400">Déjà enregistré :</p>
+   <div id="c-items" class="bg-[#14110f] rounded-xl p-3 space-y-1.5 text-sm"></div>
+   <div class="flex justify-between pt-2 border-t border-stone-800 text-sm"><span class="text-stone-300">Sous-total (à régler à la fin) :</span><span id="c-total" class="font-bold text-amber-300"></span></div>
+   <div id="c-dep" class="hidden flex justify-between text-xs text-emerald-300"><span>Acompte versé :</span><span id="c-dep-v" class="font-bold"></span></div>
+  </div>
+  <div class="flex gap-3">
+   
+   <button onclick="resetClient()" class="py-3 px-4 rounded-xl bg-stone-800 text-sm font-semibold">Nouveau client</button>
+  </div>
+ </div>
+
+ <div id="client-form" class="space-y-5">
+  <div class="bg-[#1d1815] border border-stone-800 rounded-2xl p-4 grid sm:grid-cols-2 gap-4">
+   <div>
+    <label class="block text-xs font-bold uppercase text-stone-400 mb-1.5">Nombre de personnes</label>
+    <div class="flex gap-2">
+     <button onclick="chGuests(-1)" class="w-11 h-11 rounded-xl bg-stone-800 text-lg font-bold">-</button>
+     <div class="flex-1 h-11 rounded-xl bg-[#120f0d] border border-stone-800 flex items-center justify-center font-bold text-amber-300"><span id="c-g">2</span>&nbsp;pers.</div>
+     <button onclick="chGuests(1)" class="w-11 h-11 rounded-xl bg-stone-800 text-lg font-bold">+</button>
+    </div>
+    <p id="rule-hint" class="hidden text-[11px] text-amber-300 mt-1.5">ℹ️ Pour 3 personnes, une table de 4 places vous est réservée.</p>
+   </div>
+   <div>
+    <label class="block text-xs font-bold uppercase text-stone-400 mb-1.5">Prénom ou repère</label>
+    <input id="c-name" placeholder="Ex. Karim, Famille Benali…" class="w-full h-11 px-3 rounded-xl bg-[#120f0d] border border-stone-800 text-sm placeholder-stone-500 focus:outline-none focus:border-amber-500">
+   </div>
+  </div>
+  <div id="cats" class="flex gap-2 overflow-x-auto pb-1"></div>
+  <div id="menu" class="space-y-4"></div>
+  <div class="bg-[#1d1815] border border-stone-800 rounded-2xl p-4 space-y-3">
+   <div><p class="text-sm font-bold text-amber-100">Acompte de blocage (facultatif)</p><p class="text-xs text-stone-400">Déduit de l’addition finale.</p></div>
+   <div id="deps" class="grid grid-cols-3 gap-2"></div>
+  </div>
+  <div class="sticky bottom-4 bg-[#241e19]/95 backdrop-blur border border-amber-500/40 rounded-2xl p-4 shadow-2xl flex flex-wrap items-center justify-between gap-3">
+   <div><p id="cart-sum" class="text-xs text-stone-300"></p><p class="text-lg font-extrabold text-amber-300">Total : <span id="cart-total"></span></p></div>
+   <button onclick="submitPreorder()" class="px-5 py-3 rounded-xl bg-amber-500 text-stone-950 font-extrabold text-sm">Valider ma pré-commande →</button>
+  </div>
+ </div>
+</section>
+</main>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+// ---------- DONNÉES ----------
+const T = (id,side,cap,status='free',guests=0,dossierId=null,rb=0)=>({id,name:'Table '+id,side,zone:side==='right'?'Salle principale':'Zone gauche',capacity:cap,status,guests,dossierId,rb});
+const SEED=()=>[T(1,'right',4),T(2,'right',4),T(3,'right',4),T(4,'right',4),T(5,'right',4),T(6,'right',4),T(7,'right',6),T(8,'right',3),T(9,'left',4),T(10,'left',4),T(11,'left',4),T(12,'left',4),T(13,'left',2),T(14,'left',2)];
+let tables=[];
+
+const M=(id,category,name,price,icon,code='')=>({id,category,name,price,icon,code});
+const MENU=[
+ M('e1','Entrées','Samoussa viande',6,'🥟','E1'),M('e2','Entrées','Falafel',6,'🧆','E2'),M('e3','Entrées','Houmous & pain',6,'🫓','E3'),
+ M('e4','Entrées','Taboulé',6,'🥗','E4'),M('e5','Entrées','Brick au thon',6,'🥠','E5'),
+ M('b1','Boissons fraîches','Soda',3.5,'🥤'),M('b2','Boissons fraîches','Limonade',3.5,'🍋'),M('b3','Boissons fraîches','Eau minérale',3,'💧'),M('b4','Boissons fraîches','Ayran',3,'🥛'),
+ M('j1','Jus','Orange pressée',4.5,'🍊'),M('j2','Jus','Mangue',4.5,'🥭'),M('j3','Jus','Citron-menthe',4,'🍃'),
+ M('c1','Cocktails','Mojito sans alcool',7,'🍸'),M('c2','Cocktails','Virgin Colada',7,'🍹'),M('c3','Cocktails','Orient Sunset',7.5,'🌅'),
+ M('h1','Boissons chaudes','Thé à la menthe',3,'🫖'),M('h2','Boissons chaudes','Café',2,'☕'),M('h3','Boissons chaudes','Cappuccino',3.5,'☕')];
+const CATS=['Entrées','Boissons fraîches','Jus','Cocktails','Boissons chaudes'];
+
+const D=(id,clientName,guests,time,status,tableId,unread,deposit,items)=>({id,clientName,guests,time,status,tableId,unread,deposit,items});
+const it=(id,qty)=>{const m=MENU.find(x=>x.id===id);return{itemId:id,name:m.name,price:m.price,qty,category:m.category}};
+let dossiers=[];
+const MODE=location.search.includes('caisse')?'staff':'client';
+const PIN='1234';
+let selectedId=1, soundOn=true, view='staff', onlyFree=false, trackedId=null;
+try{trackedId=localStorage.getItem('oe_d')}catch(e){}
+let cart={}, cGuests=2, cDeposit=0, cCat='all';
+
+// ---------- UTILITAIRES ----------
+const $=id=>document.getElementById(id);
+const eur=n=>n.toFixed(2).replace('.',',')+' €';
+const dTotal=d=>d.items.reduce((s,i)=>s+i.price*i.qty,0);
+const tbl=id=>tables.find(t=>t.id===id);
+const dos=id=>dossiers.find(d=>d.id===id);
+let toastTimer;
+function showToast(title,msg,icon='✅'){$('toast-title').textContent=title;$('toast-msg').textContent=msg;$('toast-icon').textContent=icon;$('toast').classList.remove('hidden');clearTimeout(toastTimer);toastTimer=setTimeout(hideToast,4500)}
+function hideToast(){$('toast').classList.add('hidden')}
+function beep(){if(!soundOn)return;try{const c=new (window.AudioContext||window.webkitAudioContext)();[880,1175].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.15,c.currentTime+i*.18);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+i*.18+.16);o.start(c.currentTime+i*.18);o.stop(c.currentTime+i*.18+.17)})}catch(e){}}
+function toggleSound(){soundOn=!soundOn;$('sound-btn').textContent=soundOn?'🔊 Alerte : ON':'🔇 Alerte : OFF';if(soundOn)beep()}
+
+// ---------- NAVIGATION ----------
+function switchView(v){
+ view=v;
+ $('view-staff').classList.toggle('hidden',v!=='staff');
+ $('view-client').classList.toggle('hidden',v!=='client');
+ const on='px-4 py-2 rounded-lg text-sm font-semibold bg-amber-500 text-stone-950',off='px-4 py-2 rounded-lg text-sm font-semibold text-stone-400';
+ $('tab-staff').className=v==='staff'?on:off;$('tab-client').className=v==='client'?on:off;
+ v==='staff'?renderStaff():renderClient();
+}
+
+// ---------- ALERTES ----------
+function updateBanner(){
+ const unread=dossiers.filter(d=>d.unread&&d.status==='waiting');
+ const b=$('nav-badge');b.textContent=unread.length;b.classList.toggle('hidden',!unread.length);
+ const last=unread[unread.length-1];
+ $('alert-banner').classList.toggle('hidden',!last||view!=='staff');
+ if(last){$('alert-code').textContent='Dossier '+last.id;
+  $('alert-summary').textContent=`${last.guests} pers. — ${last.items.reduce((s,i)=>s+i.qty,0)} article(s) — ${eur(dTotal(last))} (en attente de table)`}
+}
+function ackAll(){dossiers.forEach(d=>{if(d.unread){d.unread=false;saveDossier(d)}});updateBanner();renderQueue()}
+function openAlerted(){const d=dossiers.filter(x=>x.unread&&x.status==='waiting').pop();ackAll();if(d)$('queue').scrollIntoView({behavior:'smooth'})}
+
+// ---------- PLACEMENT ----------
+function fits(t,d){return t.status==='free'&&t.capacity>=d.guests}
+function bestTable(d){ // droite d'abord, plus petite table suffisante
+ for(const side of['right','left']){
+  const c=tables.filter(t=>t.side===side&&fits(t,d)).sort((a,b)=>a.capacity-b.capacity);
+  if(c.length)return c[0]}
+ return null}
+function attach(dId,tId){
+ const d=dos(dId),t=tbl(tId);
+ if(!d||!t)return;
+ if(!fits(t,d)){showToast('Placement impossible',`${t.name} n’est pas libre ou trop petite pour ${d.guests} pers.`,'⚠️');return}
+ d.status='seated';d.tableId=t.id;d.unread=false;trackedId=d.id;
+ t.status='occupied';t.dossierId=d.id;t.guests=d.guests;selectedId=t.id;saveTables();saveDossier(d);
+ renderStaff();updateBanner();
+ showToast(`${d.id} installé à ${t.name}`,'L’écran du client affiche sa table.','🪑');
+}
+function autoAttach(dId){const d=dos(dId),t=bestTable(d);t?attach(dId,t.id):showToast('Aucune table disponible',`Pas de table libre pour ${d.guests} pers.`,'⚠️')}
+function setStatus(id,s){const t=tbl(id);t.status=s;if(s==='free'){t.guests=0;t.dossierId=null;t.rb=0}saveTables();renderStaff()}
+function setRB(id,v){tbl(id).rb=Math.max(0,parseFloat(v)||0);saveTables();renderPanel()}
+function settle(id){
+ const t=tbl(id),d=t.dossierId?dos(t.dossierId):null;
+ if(d)d.status='closed';
+ Object.assign(t,{status:'cleaning',guests:0,dossierId:null,rb:0});saveTables();if(d)saveDossier(d);
+ renderStaff();showToast(`${t.name} encaissée`,'La table passe en « À nettoyer ».','💶');
+}
+function selectTable(id){selectedId=id;renderFloor();renderPanel()}
+function toggleFilter(){onlyFree=!onlyFree;$('filter-btn').textContent=onlyFree?'Libres':'Toutes';renderFloor()}
+
+// ---------- RENDU STAFF ----------
+function renderStaff(){
+ const free=tables.filter(t=>t.status==='free');
+ $('st-free').textContent='Libres : '+free.reduce((s,t)=>s+t.capacity,0)+' pl.';
+ $('st-occ').textContent='Occupées : '+tables.filter(t=>t.status==='occupied').length+' tables';
+ const w=dossiers.filter(d=>d.status==='waiting');
+ $('st-wait').textContent='Dehors : '+w.length+' dossiers';
+ renderQueue();renderFloor();renderPanel();updateBanner();
+}
+function renderQueue(){
+ const w=dossiers.filter(d=>d.status==='waiting');
+ $('queue-count').textContent=w.length;
+ $('queue').innerHTML=w.length?w.map(d=>{
+  const s=bestTable(d);
+  return `<div class="rounded-xl border ${d.unread?'border-red-500 bg-red-950/30':'border-stone-800 bg-[#14110f]'} p-3 space-y-2">
+  <div class="flex justify-between items-start"><div><p class="font-extrabold text-amber-300">${d.id} ${d.unread?'<span class="text-[10px] px-1.5 rounded bg-red-600 text-white">NEW</span>':''}</p>
+  <p class="text-xs text-stone-300">${d.clientName} • ${d.guests} pers. • ${d.time}</p></div>
+  <p class="font-bold text-sm">${eur(dTotal(d))}</p></div>
+  <div class="text-[11px] text-stone-400">${d.items.map(i=>i.qty+'× '+i.name).join(', ')}</div>
+  ${d.deposit>0?`<p class="text-[11px] text-emerald-300">Acompte versé : ${eur(d.deposit)}</p>`:''}
+  ${d.guests===3?'<p class="text-[11px] text-amber-300">🔒 3 pers. : table de 4 verrouillée</p>':''}
+  <div class="flex gap-1.5 flex-wrap">
+   <button onclick="autoAttach('${d.id}')" class="px-3 py-1.5 rounded-lg bg-amber-500 text-stone-950 font-bold text-xs">${s?'Placer → '+s.name:'Aucune table'}</button>
+   <button onclick="attach('${d.id}',selectedId)" class="px-3 py-1.5 rounded-lg bg-stone-800 text-xs font-semibold">Sur ${tbl(selectedId).name}</button>
+  </div></div>`}).join(''):'<p class="text-xs text-stone-500 italic">Personne n’attend dehors.</p>';
+}
+const ST={free:['Libre','bg-emerald-950/45','border-emerald-500/70','text-emerald-300'],reserved:['Réservée','bg-sky-950/45','border-sky-500/70','text-sky-300'],occupied:['Occupée','bg-red-950/45','border-red-500/70','text-red-300'],cleaning:['À nettoyer','bg-amber-950/45','border-amber-500/70','text-amber-300']};
+function renderFloor(){
+ const card=t=>{
+  if(onlyFree&&t.status!=='free')return'';
+  const [lab,bg,bd,tx]=ST[t.status],sel=t.id===selectedId;
+  return `<button onclick="selectTable(${t.id})" class="text-left p-3 rounded-xl border-2 ${bg} ${sel?'ring-2 ring-amber-300 border-amber-300':bd}">
+  <div class="flex justify-between"><span class="font-extrabold text-sm">${t.name}</span><span class="text-[11px] px-1.5 rounded bg-stone-950/80">${t.capacity} pl.</span></div>
+  <p class="text-xs font-bold mt-1 ${tx}">${lab}</p>
+  ${t.dossierId?`<span class="mt-1 inline-block px-2 rounded bg-amber-500/25 text-[11px] font-bold text-amber-200">🔗 ${t.dossierId}</span>`:''}
+  ${t.status==='occupied'&&t.guests===3&&t.capacity===4?'<p class="text-[10px] text-amber-300">🔒 verrouillée (3 pers.)</p>':''}</button>`};
+ const f=side=>tables.filter(t=>t.side===side).map(card).join('')||'<p class="col-span-2 text-xs text-stone-500 italic">Aucune table.</p>';
+ $('grid-right').innerHTML=f('right');$('grid-left').innerHTML=f('left');
+}
+function renderPanel(){
+ const t=tbl(selectedId),d=t.dossierId?dos(t.dossierId):null;
+ const out=d?dTotal(d):0,dep=d?d.deposit:0,final=Math.max(0,out+t.rb-dep);
+ const sb=(s,lab,c)=>`<button onclick="setStatus(${t.id},'${s}')" class="py-2 rounded-xl text-xs font-bold border ${t.status===s?c+' text-white':'bg-[#14110f] border-stone-800 text-stone-300'}">${lab}</button>`;
+ $('panel').innerHTML=`
+ <div class="flex justify-between items-center"><h2 class="font-bold text-lg text-amber-100">${t.name}</h2><span class="text-xs text-stone-400">${t.zone} • ${t.capacity} pl.</span></div>
+ <div><p class="text-xs font-bold uppercase text-stone-400 mb-2">Statut</p><div class="grid grid-cols-2 gap-2">
+  ${sb('free','🟢 Libre','bg-emerald-600 border-emerald-400')}${sb('reserved','🔵 Réservée','bg-sky-600 border-sky-400')}
+  ${sb('occupied','🔴 Occupée','bg-red-600 border-red-400')}${sb('cleaning','🟠 À nettoyer','bg-amber-600 border-amber-400')}</div></div>
+ <div class="bg-[#14110f] border border-stone-800 rounded-2xl p-3.5 space-y-3">
+  <div class="flex justify-between"><p class="text-xs font-bold uppercase text-amber-200">Addition consolidée</p>${d?`<span class="px-2 rounded bg-amber-500/20 text-amber-300 text-xs font-bold">${d.id}</span>`:'<span class="text-[11px] text-stone-500">Sans pré-commande</span>'}</div>
+  <div class="border-b border-stone-800 pb-2 space-y-1"><div class="flex justify-between text-xs font-semibold"><span>1. Entrées & boissons (QR Entrée)</span><span class="text-amber-300">${eur(out)}</span></div>
+  ${d?d.items.map(i=>`<div class="flex justify-between text-[11px] text-stone-400 pl-2"><span>${i.qty}× ${i.name}</span><span>${eur(i.price*i.qty)}</span></div>`).join(''):'<p class="text-[11px] text-stone-500 italic">Aucune commande extérieure.</p>'}</div>
+  <div class="border-b border-stone-800 pb-2"><label class="flex justify-between items-center text-xs font-semibold"><span>2. Plats à table (Red Bricks)</span>
+   <span><input type="number" step="0.5" min="0" value="${t.rb.toFixed(2)}" onchange="setRB(${t.id},this.value)" class="w-24 px-2 py-1 rounded-lg bg-[#1d1815] border border-stone-700 text-right font-bold text-xs"> €</span></label></div>
+  ${dep>0?`<div class="flex justify-between text-xs font-semibold text-emerald-400 border-b border-stone-800 pb-2"><span>3. Acompte versé</span><span>-${eur(dep)}</span></div>`:''}
+  <div class="flex justify-between items-center"><span class="font-bold text-sm">TOTAL À ENCAISSER</span><span class="text-xl font-extrabold text-amber-400">${eur(final)}</span></div>
+  <button onclick="settle(${t.id})" ${t.status!=='occupied'?'disabled':''} class="w-full py-3 rounded-xl bg-emerald-600 disabled:opacity-40 text-white font-extrabold text-sm">💶 Encaisser & clôturer</button>
+ </div>`;
+}
+
+// ---------- VUE CLIENT ----------
+function chGuests(n){cGuests=Math.max(1,Math.min(12,cGuests+n));$('c-g').textContent=cGuests;$('rule-hint').classList.toggle('hidden',cGuests!==3);cartFooter()}
+function setDeposit(a){cDeposit=a;$('deps').innerHTML=[[0,'Aucun'],[10,'10 €'],[20,'20 €']].map(([v,l])=>`<button onclick="setDeposit(${v})" class="py-2.5 rounded-xl text-xs font-bold ${v===a?'bg-amber-500 text-stone-950':'bg-[#120f0d] text-stone-300 border border-stone-800'}">${l}</button>`).join('')}
+function filterMenu(c){cCat=c;renderCats();renderMenu()}
+function renderCats(){$('cats').innerHTML=[['all','Tout']].concat(CATS.map(c=>[c,c])).map(([v,l])=>`<button onclick="filterMenu('${v}')" class="px-4 py-2 rounded-xl text-xs font-bold whitespace-nowrap ${v===cCat?'bg-amber-500 text-stone-950':'bg-[#1d1815] text-stone-300 border border-stone-800'}">${l}</button>`).join('')}
+function qty(id,n){const q=Math.max(0,(cart[id]||0)+n);q?cart[id]=q:delete cart[id];renderMenu()}
+function renderMenu(){
+ $('menu').innerHTML=(cCat==='all'?CATS:[cCat]).map(c=>`<div class="bg-[#1d1815] border border-stone-800 rounded-2xl p-4 space-y-3">
+  <h3 class="font-bold text-amber-200 border-b border-stone-800 pb-2">${c}</h3>
+  <div class="grid sm:grid-cols-2 gap-2.5">${MENU.filter(m=>m.category===c).map(m=>{const q=cart[m.id]||0;return `
+   <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl border ${q?'bg-amber-950/25 border-amber-500/50':'bg-[#14110f] border-stone-800'}">
+    <div class="flex items-center gap-2 min-w-0"><span class="text-xl">${m.icon}</span><div class="min-w-0"><p class="text-sm font-semibold truncate">${m.code?`<span class="text-amber-400 text-xs mr-1">${m.code}</span>`:''}${m.name}</p><p class="text-xs font-bold text-amber-300">${eur(m.price)}</p></div></div>
+    <div class="flex items-center gap-1.5 shrink-0">${q?`<button onclick="qty('${m.id}',-1)" class="w-8 h-8 rounded-lg bg-stone-800 font-bold">-</button><span class="w-5 text-center text-sm font-extrabold text-amber-300">${q}</span>`:''}
+    <button onclick="qty('${m.id}',1)" class="w-8 h-8 rounded-lg bg-amber-500 text-stone-950 font-extrabold">+</button></div></div>`}).join('')}</div></div>`).join('');
+ cartFooter();
+}
+function cartFooter(){
+ let n=0,tot=0;for(const[id,q]of Object.entries(cart)){n+=q;tot+=MENU.find(m=>m.id===id).price*q}
+ $('cart-sum').textContent=`${n} article${n>1?'s':''} (${cGuests} pers.)`;$('cart-total').textContent=eur(tot);
+}
+function submitPreorder(){
+ const e=Object.entries(cart);
+ if(!e.length){showToast('Sélection vide','Choisissez au moins une entrée ou une boisson.','⚠️');return}
+ db.ref('counter').transaction(n=>(n||105)+1).then(r=>{
+  const d=D('OE-'+r.snapshot.val(),$('c-name').value.trim()||'Client Entrée',cGuests,new Date().toTimeString().slice(0,5),'waiting',null,true,cDeposit,e.map(([id,q])=>it(id,q)));
+  return saveDossier(d).then(()=>{trackedId=d.id;try{localStorage.setItem('oe_d',d.id)}catch(x){}
+   if(!dossiers.find(x=>x.id===d.id))dossiers.push(d);
+   renderClient();scrollTo({top:0,behavior:'smooth'})});
+ }).catch(()=>showToast('Connexion impossible','Réessayez dans un instant.','⚠️'));
+}
+function renderClient(){
+ if(trackedId&&!(loadedD&&loadedT))return;
+ const d=trackedId&&dos(trackedId);
+ if(!d||d.status==='closed'){resetClient();return}
+ const t=d.tableId?tbl(d.tableId):null;
+ $('c-code').textContent=d.id;
+ $('c-guests').textContent=`Groupe de ${d.guests} personne${d.guests>1?'s':''} — ${d.clientName}`;
+ $('c-badge').className='inline-block px-3 py-1 rounded-full text-xs font-bold '+(t?'bg-emerald-500/20 text-emerald-300':'bg-amber-500/20 text-amber-300');
+ $('c-badge').textContent=t?'✅ Table attribuée : '+t.name:'⏳ En attente d’attribution de table';
+ $('c-box').className='rounded-2xl p-4 text-center space-y-2 '+(t?'bg-emerald-950/60 border-2 border-emerald-400':'bg-[#120f0d] border border-amber-500/40');
+ $('c-details').innerHTML=t?`<p class="text-xl font-extrabold">Installez-vous à la <span class="text-emerald-300">${t.name}</span></p><p class="text-xs text-emerald-200">${t.zone} — ${t.capacity} places</p>`
+  :'<p class="text-sm font-semibold text-amber-200">Pré-commande enregistrée.</p><p class="text-xs text-stone-400 mt-1">Dès que votre table est prête, son numéro s’affiche ici. Gardez cette page ouverte.</p>';
+ $('c-map').classList.toggle('hidden',!t);
+ if(t)$('c-grid').innerHTML=tables.map(x=>`<div class="py-1.5 rounded-lg border font-bold ${x.id===t.id?'bg-emerald-500 text-stone-950 border-emerald-300 ring-2 ring-emerald-300':'bg-[#1c1815] text-stone-500 border-stone-800'}">${x.id===t.id?'📍 ':''}${x.id}</div>`).join('');
+ $('c-items').innerHTML=d.items.map(i=>`<div class="flex justify-between"><span><strong>${i.qty}×</strong> ${i.name}</span><span>${eur(i.price*i.qty)}</span></div>`).join('');
+ $('c-total').textContent=eur(dTotal(d));
+ $('c-dep').classList.toggle('hidden',!(d.deposit>0));$('c-dep-v').textContent=eur(d.deposit);
+ $('client-form').classList.add('hidden');$('client-card').classList.remove('hidden');
+}
+function resetClient(){
+ trackedId=null;try{localStorage.removeItem('oe_d')}catch(x){}cart={};cGuests=2;$('c-g').textContent=2;$('rule-hint').classList.add('hidden');$('c-name').value='';
+ setDeposit(0);cCat='all';renderCats();renderMenu();
+ $('client-card').classList.add('hidden');$('client-form').classList.remove('hidden');
+}
+
+// ---------- INIT ----------
+renderCats();setDeposit(0);renderMenu();
+$('tab-client').parentElement.classList.add('hidden');
+const db=(firebase.initializeApp({databaseURL:'https://qr-code-salle-oe-default-rtdb.europe-west1.firebasedatabase.app'}),firebase.database());
+const saveTables=()=>db.ref('tables').set(tables);
+const saveDossier=d=>db.ref('dossiers/'+d.id).set(d);
+let loadedD=false,loadedT=false,known=null,unlocked=false;
+function refresh(){if(MODE==='staff'){if(unlocked&&loadedT)renderStaff()}else if(trackedId)renderClient()}
+function checkPin(){if($('pin').value===PIN){unlocked=true;$('gate').remove();refresh()}else{showToast('Code incorrect','Réessayez.','⚠️')}}
+if(MODE==='client'){$('gate').remove();$('view-staff').classList.add('hidden');$('view-client').classList.remove('hidden');view='client'}
+else{$('view-client').classList.add('hidden')}
+db.ref('tables').on('value',s=>{const v=s.val();
+ if(!v){if(MODE==='staff'){tables=SEED();loadedT=true;saveTables()}return}
+ tables=Object.values(v);loadedT=true;refresh()});
+db.ref('dossiers').on('value',s=>{
+ dossiers=Object.values(s.val()||{});
+ const fresh=known?dossiers.filter(d=>d.unread&&d.status==='waiting'&&!known.has(d.id)):[];
+ known=new Set(dossiers.map(d=>d.id));loadedD=true;
+ if(MODE==='staff'&&unlocked&&fresh.length)beep();
+ refresh()});
+</script>
+</body>
+</html>
